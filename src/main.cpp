@@ -1,4 +1,5 @@
 #include "ActivityManager.h"
+#include "ActivityQuery.h"
 #include "Competition.h"
 #include "Input.h"
 #include "Lecture.h"
@@ -51,8 +52,10 @@ void printQueryMenu() {
     std::cout << "\n--- 查询 / 统计 ---\n"
                  " 1. 查询某活动的报名用户\n"
                  " 2. 查询某用户已报名的活动\n"
-                 " 3. 按类型统计活动数量\n"
+                 " 3. 统计汇总（总数 / 各类型 / 总报名人次 / 剩余名额）\n"
                  " 4. 报名前试算（检查资格与费用，不改变数据）\n"
+                 " 5. 组合查询活动（名称 / 类型 / 时间 / 报名状态）\n"
+                 " 6. 活动排序显示（时间 / 报名人数 / 剩余名额）\n"
                  " 0. 返回上一级\n"
               << std::endl;
 }
@@ -550,17 +553,32 @@ void showActivitiesOfUser(const ActivityManager& manager) {
     }
 }
 
+// 查询/排序结果的紧凑行：编号、名称、类型、容量、当前报名人数、剩余名额。
+void printQueryRow(const Activity& activity) {
+    std::cout << "  [" << activity.getId() << "] " << activity.getName()
+              << " | 类型: " << activity.typeName()
+              << " | 容量: " << activity.getCapacity()
+              << " | 已报名: " << activity.getRegisteredCount()
+              << " | 剩余: " << activity.remainingSeats() << std::endl;
+}
+
 void showStatistics(const ActivityManager& manager) {
+    // 统计由 ActivityQuery.cpp 的 computeStatistics 完成（std::map + std::for_each + Lambda）。
+    const ActivityStatistics stats = computeStatistics(manager.getActivities());
     std::cout << "---- 活动统计 ----" << std::endl;
-    const std::vector<std::string> names = manager.activityTypeNames();
-    int total = 0;
-    for (std::size_t i = 0; i < names.size(); ++i) {
-        const int count = manager.countActivitiesByTypeName(names[i]);
-        total += count;
-        std::cout << "  " << names[i] << "类活动: " << count << " 个" << std::endl;
+    std::cout << "  活动总数: " << stats.totalActivities << " 个" << std::endl;
+    std::cout << "  总报名人次: " << stats.totalRegistrations << " 次" << std::endl;
+    std::cout << "  剩余名额合计: " << stats.totalRemainingSeats << " 个" << std::endl;
+    if (stats.countByType.empty()) {
+        std::cout << "  各类活动数量: （当前没有活动）" << std::endl;
+    } else {
+        std::cout << "  各类活动数量:" << std::endl;
+        for (std::size_t i = 0; i < stats.countByType.size(); ++i) {
+            std::cout << "    " << stats.countByType[i].first << ": " << stats.countByType[i].second
+                      << " 个" << std::endl;
+        }
     }
-    std::cout << "  活动总数: " << total << " 个；用户总数: " << manager.getUsers().size() << " 人"
-              << std::endl;
+    std::cout << "  用户总数: " << manager.getUsers().size() << " 人" << std::endl;
 
     // 同时显示“已报名人数”和“报名记录条数”，两者由同一份数据算出，因此必然一致。
     const std::vector<Activity*>& activities = manager.getActivities();
@@ -570,7 +588,8 @@ void showStatistics(const ActivityManager& manager) {
             std::cout << "    [" << activities[i]->getId() << "] " << activities[i]->getName()
                       << "（" << activities[i]->typeName() << "）"
                       << " 已报名 " << activities[i]->getRegisteredCount() << "/"
-                      << activities[i]->getCapacity() << "，报名记录 "
+                      << activities[i]->getCapacity() << "，剩余 "
+                      << activities[i]->remainingSeats() << "，报名记录 "
                       << activities[i]->getRegistrants().size() << " 条" << std::endl;
         }
     }
@@ -591,6 +610,92 @@ void doPreview(const ActivityManager& manager) {
     std::cout << "检查结果：" << message << std::endl;
 }
 
+// 组合查询：名称关键字、类型、时间关键字、报名状态四个条件可任意组合（留空 = 不限）。
+// 过滤逻辑在 ActivityQuery.cpp 的 filterActivities 中，用 std::copy_if + Lambda 实现。
+void doCombinedQuery(const ActivityManager& manager) {
+    ActivityFilter filter;
+    if (!input::readLine("名称关键字（直接回车 = 不限）: ", filter.nameKeyword)) {
+        return;
+    }
+
+    const std::vector<std::string> names = manager.activityTypeNames();
+    std::cout << "活动类型: ";
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        std::cout << (i + 1) << ". " << names[i] << "   ";
+    }
+    std::cout << "0. 不限" << std::endl;
+    int typeChoice = 0;
+    if (!input::readIntInRange("请选择类型（0 = 不限）: ", 0, static_cast<int>(names.size()),
+                               typeChoice)) {
+        return;
+    }
+    if (typeChoice > 0) {
+        filter.typeName = names[static_cast<std::size_t>(typeChoice - 1)];
+    }
+
+    if (!input::readLine("举办时间关键字（直接回车 = 不限，例如 2026-03）: ", filter.timeKeyword)) {
+        return;
+    }
+
+    std::cout << "报名状态: 1. 不限   2. 还有余量   3. 已满" << std::endl;
+    int stateChoice = 1;
+    if (!input::readIntInRange("请选择报名状态: ", 1, 3, stateChoice)) {
+        return;
+    }
+    if (stateChoice == 2) {
+        filter.state = ActivityFilter::RegistrationState::Available;
+    } else if (stateChoice == 3) {
+        filter.state = ActivityFilter::RegistrationState::Full;
+    }
+
+    const std::vector<const Activity*> matched =
+        filterActivities(manager.getActivities(), filter);
+    if (matched.empty()) {
+        std::cout << "没有匹配的活动，请调整查询条件后重试。" << std::endl;
+        return;
+    }
+    std::cout << "---- 查询结果（共 " << matched.size() << " 个）----" << std::endl;
+    for (std::size_t i = 0; i < matched.size(); ++i) {
+        printQueryRow(*matched[i]);
+    }
+}
+
+// 排序显示：按时间 / 报名人数 / 剩余名额，可升序或降序。
+// 排序逻辑在 ActivityQuery.cpp 的 sortActivities 中，用 std::sort + Lambda 实现；
+// 只对指针副本排序，原集合顺序不变。
+void doSortActivities(const ActivityManager& manager) {
+    std::cout << "排序依据: 1. 举办时间   2. 报名人数   3. 剩余名额" << std::endl;
+    int keyChoice = 1;
+    if (!input::readIntInRange("请选择排序依据: ", 1, 3, keyChoice)) {
+        return;
+    }
+    std::cout << "排序方向: 1. 升序   2. 降序" << std::endl;
+    int orderChoice = 1;
+    if (!input::readIntInRange("请选择排序方向: ", 1, 2, orderChoice)) {
+        return;
+    }
+
+    SortKey key = SortKey::ByTime;
+    if (keyChoice == 2) {
+        key = SortKey::ByRegisteredCount;
+    } else if (keyChoice == 3) {
+        key = SortKey::ByRemainingSeats;
+    }
+    const bool descending = (orderChoice == 2);
+
+    const std::vector<const Activity*> sorted =
+        sortActivities(manager.getActivities(), key, descending);
+    if (sorted.empty()) {
+        std::cout << "当前没有活动记录。" << std::endl;
+        return;
+    }
+    std::cout << "---- 排序结果（按" << sortKeyName(key) << (descending ? "降序" : "升序")
+              << "，共 " << sorted.size() << " 个；只改变显示顺序，活动数据不变）----" << std::endl;
+    for (std::size_t i = 0; i < sorted.size(); ++i) {
+        printQueryRow(*sorted[i]);
+    }
+}
+
 void handleQueryMenu(ActivityManager& manager) {
     printQueryMenu();
     std::string choice;
@@ -606,6 +711,10 @@ void handleQueryMenu(ActivityManager& manager) {
             showStatistics(manager);
         } else if (choice == "4") {
             doPreview(manager);
+        } else if (choice == "5") {
+            doCombinedQuery(manager);
+        } else if (choice == "6") {
+            doSortActivities(manager);
         } else {
             std::cout << "无效的菜单编号：" << choice << "，请重新输入。" << std::endl;
         }
@@ -617,7 +726,7 @@ void handleQueryMenu(ActivityManager& manager) {
 
 int main() {
     ActivityManager manager;
-    std::cout << "欢迎使用校园活动组织与协同平台（第 5 次上机版本：不同活动规则）" << std::endl;
+    std::cout << "欢迎使用校园活动组织与协同平台（第 6 次上机版本：活动查询与排序）" << std::endl;
 
     printMainMenu();
     std::string choice;

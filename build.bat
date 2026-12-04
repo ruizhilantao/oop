@@ -28,7 +28,8 @@ if exist "%USERPROFILE%\Downloads\mingw64\bin\g++.exe" (
 echo Compiler: %GXX%
 %GXX% -std=c++17 -Wall -Wextra -Wpedantic -O2 -I src ^
     src\Input.cpp src\User.cpp src\Activity.cpp src\Lecture.cpp ^
-    src\Competition.cpp src\Sport.cpp src\ActivityManager.cpp src\main.cpp ^
+    src\Competition.cpp src\Sport.cpp src\ActivityQuery.cpp ^
+    src\ActivityManager.cpp src\main.cpp ^
     -o build\CampusActivity.exe
 
 if errorlevel 1 (

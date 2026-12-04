@@ -163,6 +163,10 @@ bool ActivityManager::addActivity(Activity* activity, std::string& message) {
         message = "活动容量必须是正整数。";
         return false;
     }
+    if (!Activity::isValidDateTime(activity->getTime())) {
+        message = "举办时间格式应为 YYYY-MM-DD HH:MM（例如 2026-03-01 14:00）。";
+        return false;
+    }
     activities_.push_back(activity);
     message = "活动创建成功：" + activity->describeCommon();
     return true;
@@ -179,6 +183,10 @@ bool ActivityManager::modifyActivity(const std::string& id, const std::string& n
     // 先给出具体原因，再由 Activity::updateBasicInfo 兜底校验，保证规则不会被绕过。
     if (name.empty() || time.empty() || place.empty()) {
         message = "名称、举办时间和地点都不能为空（未做任何修改）。";
+        return false;
+    }
+    if (!Activity::isValidDateTime(time)) {
+        message = "举办时间格式应为 YYYY-MM-DD HH:MM（未做任何修改）。";
         return false;
     }
     if (capacity <= 0) {

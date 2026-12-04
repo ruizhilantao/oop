@@ -55,6 +55,13 @@ public:
     bool isFull() const;
     bool hasRegistrant(const std::string& userId) const;
 
+    // 剩余名额 = 容量 - 已报名人数（第 6 次上机新增：查询与排序都会用到）
+    int remainingSeats() const;
+
+    // 举办时间统一按 "YYYY-MM-DD HH:MM" 录入。
+    // 固定宽度 + 高位在前，字符串的字典序就等于时间先后，排序可以直接比较字符串。
+    static bool isValidDateTime(const std::string& text);
+
     // 检查通过后由 ActivityManager 调用，写入报名记录。
     bool addRegistrant(const std::string& userId);
     // 取消报名：没有记录时返回 false，集合保持不变。

@@ -84,6 +84,42 @@ bool Activity::hasRegistrant(const std::string& userId) const {
     return false;
 }
 
+int Activity::remainingSeats() const {
+    return capacity_ - getRegisteredCount();
+}
+
+bool Activity::isValidDateTime(const std::string& text) {
+    // 形如 "2026-03-01 14:00"：长度 16，第 4/7 位是 '-'，第 10 位是空格，第 13 位是 ':'。
+    if (text.size() != 16) {
+        return false;
+    }
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char ch = text[i];
+        if (i == 4 || i == 7) {
+            if (ch != '-') {
+                return false;
+            }
+            continue;
+        }
+        if (i == 10) {
+            if (ch != ' ') {
+                return false;
+            }
+            continue;
+        }
+        if (i == 13) {
+            if (ch != ':') {
+                return false;
+            }
+            continue;
+        }
+        if (ch < '0' || ch > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool Activity::addRegistrant(const std::string& userId) {
     if (userId.empty() || hasRegistrant(userId)) {
         return false;  // 重复报名不能写入第二条记录

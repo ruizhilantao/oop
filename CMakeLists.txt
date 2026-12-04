@@ -11,6 +11,7 @@ add_executable(CampusActivity
     src/Lecture.cpp
     src/Competition.cpp
     src/Sport.cpp
+    src/ActivityQuery.cpp
     src/ActivityManager.cpp
     src/main.cpp
 )
