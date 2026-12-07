@@ -4,6 +4,7 @@
 #include "Input.h"
 #include "Lecture.h"
 #include "Sport.h"
+#include "Storage.h"
 
 #include <cstddef>
 #include <iostream>
@@ -20,7 +21,16 @@ void printMainMenu() {
     std::cout << "\n========== 校园活动组织与协同平台 ==========\n"
                  " 1. 用户管理        2. 活动管理          3. 浏览活动\n"
                  " 4. 报名            5. 取消报名          6. 查询 / 统计\n"
+                 " 7. 数据存档\n"
                  " 0. 退出\n"
+              << std::endl;
+}
+
+void printStorageMenu() {
+    std::cout << "\n--- 数据存档 ---\n"
+                 " 1. 保存到文件（默认 activity_data.txt）\n"
+                 " 2. 从文件读取（覆盖当前数据）\n"
+                 " 0. 返回上一级\n"
               << std::endl;
 }
 
@@ -722,11 +732,85 @@ void handleQueryMenu(ActivityManager& manager) {
     }
 }
 
+// ==================== 数据存档（第 7 次上机） ====================
+
+// 保存：全部用户、活动（含派生类型特有信息）和报名记录写入文本文件。
+// 写入失败由 saveAll 抛 StorageError，这里捕获后只提示，不中断程序。
+void doSave(const ActivityManager& manager) {
+    std::string path;
+    if (!input::readLine("数据文件路径（直接回车 = activity_data.txt）: ", path)) {
+        return;
+    }
+    if (path.empty()) {
+        path = "activity_data.txt";
+    }
+    try {
+        const SaveReport report = saveAll(manager, path);
+        std::cout << "保存成功：" << path << "（用户 " << report.users << " 人，活动 "
+                  << report.activities << " 个，报名记录 " << report.registrations << " 条）"
+                  << std::endl;
+    } catch (const StorageError& error) {
+        std::cout << "保存失败：" << error.what() << std::endl;
+    }
+}
+
+// 读取：整份替换当前数据。
+// 文件不存在时提示并按空数据继续；单条坏记录跳过并逐条说明，合法记录照常恢复。
+void doLoad(ActivityManager& manager) {
+    std::string path;
+    if (!input::readLine("数据文件路径（直接回车 = activity_data.txt）: ", path)) {
+        return;
+    }
+    if (path.empty()) {
+        path = "activity_data.txt";
+    }
+    try {
+        const LoadReport report = loadAll(manager, path);
+        if (report.fileMissing) {
+            std::cout << "读取失败：数据文件不存在（" << path << "），已按空数据继续运行。"
+                      << std::endl;
+            return;
+        }
+        std::cout << "读取完成：" << path << "（用户 " << report.usersLoaded << " 人，活动 "
+                  << report.activitiesLoaded << " 个，报名记录 " << report.registrationsLoaded
+                  << " 条）" << std::endl;
+        if (report.warnings.empty()) {
+            std::cout << "全部记录读取成功，没有跳过任何记录。" << std::endl;
+        } else {
+            std::cout << "以下 " << report.warnings.size() << " 处记录被跳过：" << std::endl;
+            for (std::size_t i = 0; i < report.warnings.size(); ++i) {
+                std::cout << "  - " << report.warnings[i] << std::endl;
+            }
+        }
+    } catch (const StorageError& error) {
+        std::cout << "读取失败：" << error.what() << std::endl;
+    }
+}
+
+void handleStorageMenu(ActivityManager& manager) {
+    printStorageMenu();
+    std::string choice;
+    while (input::readLine("请选择操作编号: ", choice)) {
+        if (choice == "0") {
+            return;
+        }
+        if (choice == "1") {
+            doSave(manager);
+        } else if (choice == "2") {
+            doLoad(manager);
+        } else {
+            std::cout << "无效的菜单编号：" << choice << "，请重新输入。" << std::endl;
+        }
+        printStorageMenu();
+    }
+}
+
 }  // namespace
 
 int main() {
     ActivityManager manager;
-    std::cout << "欢迎使用校园活动组织与协同平台（第 6 次上机版本：活动查询与排序）" << std::endl;
+    std::cout << "欢迎使用校园活动组织与协同平台（第 7 次上机版本：数据保存与错误处理）"
+              << std::endl;
 
     printMainMenu();
     std::string choice;
@@ -746,6 +830,8 @@ int main() {
             doCancel(manager);
         } else if (choice == "6") {
             handleQueryMenu(manager);
+        } else if (choice == "7") {
+            handleStorageMenu(manager);
         } else {
             std::cout << "无效的菜单编号：" << choice << "，请重新输入。" << std::endl;
         }

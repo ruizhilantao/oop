@@ -18,6 +18,10 @@ std::string Sport::ruleText() const {
            std::to_string(fee_) + " 元";
 }
 
+std::string Sport::storageExtra() const {
+    return "sport=" + sportName_ + ";fee=" + std::to_string(fee_);
+}
+
 // 先调用基类完成容量（人数上限）检查，再追加固定费用。
 RegistrationCheck Sport::checkRegistration(const User& user) const {
     RegistrationCheck check = Activity::checkRegistration(user);

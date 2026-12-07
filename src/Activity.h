@@ -37,6 +37,10 @@ public:
     virtual std::string specificInfo() const = 0;  // 本类型特有信息
     virtual std::string ruleText() const = 0;      // 本类型的报名规则说明
 
+    // 第 7 次上机新增：保存到文件时写出的“特有字段”键值串（如 "speaker=王教授"）。
+    // 与 specificInfo() 分开：那个是给人看的展示文本，这个是给程序读的存储格式。
+    virtual std::string storageExtra() const = 0;
+
     // 按本类型规则检查一次报名。
     // 只读：不修改报名记录，相同输入条件下多次调用结果完全一致。
     virtual RegistrationCheck checkRegistration(const User& user) const;

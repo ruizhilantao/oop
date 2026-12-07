@@ -17,6 +17,8 @@ public:
     std::string typeName() const override;
     std::string specificInfo() const override;
     std::string ruleText() const override;
+    // 保存时写出的特有字段：speaker=主讲人
+    std::string storageExtra() const override;
 
     const std::string& getSpeaker() const;
 

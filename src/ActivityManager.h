@@ -79,6 +79,11 @@ public:
     // 查询某个用户已经报名的全部活动（按活动记录反查，保证与人数一致）。
     std::vector<const Activity*> findActivitiesOfUser(const std::string& userId) const;
 
+    // ---------------- 持久化支持 ----------------
+    // 第 7 次上机新增：清空全部用户与活动（含析构活动对象）。
+    // 读取数据文件前调用，保证“恢复”是整份替换，而不是和旧数据混在一起。
+    void clearAll();
+
 private:
     std::vector<User> users_;
     std::vector<Activity*> activities_;  // 基类指针存放不同派生类型的活动

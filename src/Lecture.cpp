@@ -17,6 +17,10 @@ std::string Lecture::ruleText() const {
     return "讲座：只检查剩余容量，免费参加";
 }
 
+std::string Lecture::storageExtra() const {
+    return "speaker=" + speaker_;
+}
+
 const std::string& Lecture::getSpeaker() const {
     return speaker_;
 }

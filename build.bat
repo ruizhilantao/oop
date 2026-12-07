@@ -29,7 +29,7 @@ echo Compiler: %GXX%
 %GXX% -std=c++17 -Wall -Wextra -Wpedantic -O2 -I src ^
     src\Input.cpp src\User.cpp src\Activity.cpp src\Lecture.cpp ^
     src\Competition.cpp src\Sport.cpp src\ActivityQuery.cpp ^
-    src\ActivityManager.cpp src\main.cpp ^
+    src\ActivityManager.cpp src\Storage.cpp src\main.cpp ^
     -o build\CampusActivity.exe
 
 if errorlevel 1 (

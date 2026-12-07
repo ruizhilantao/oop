@@ -14,6 +14,18 @@ ActivityManager::~ActivityManager() {
     activities_.clear();
 }
 
+// ==================== 持久化支持 ====================
+
+// 第 7 次上机：读取数据文件前清空，保证恢复是整份替换。
+// 活动对象由管理器持有，所以在这里统一释放，不会泄漏。
+void ActivityManager::clearAll() {
+    for (std::size_t i = 0; i < activities_.size(); ++i) {
+        delete activities_[i];
+    }
+    activities_.clear();
+    users_.clear();
+}
+
 // ==================== 用户 ====================
 
 const std::vector<User>& ActivityManager::getUsers() const {

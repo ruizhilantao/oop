@@ -15,6 +15,8 @@ public:
     std::string typeName() const override;
     std::string specificInfo() const override;
     std::string ruleText() const override;
+    // 保存时写出的特有字段：sport=...;fee=...
+    std::string storageExtra() const override;
     // 重写：容量检查 + 固定费用
     RegistrationCheck checkRegistration(const User& user) const override;
 

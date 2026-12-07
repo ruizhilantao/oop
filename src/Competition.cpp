@@ -23,6 +23,11 @@ std::string Competition::ruleText() const {
            std::to_string(fee_) + " 元";
 }
 
+std::string Competition::storageExtra() const {
+    return "requirement=" + requirement_ + ";requiredLevel=" + std::to_string(requiredLevel_) +
+           ";fee=" + std::to_string(fee_);
+}
+
 // 先调用基类完成所有活动共有的容量检查，再追加竞赛特有的资格与费用规则。
 RegistrationCheck Competition::checkRegistration(const User& user) const {
     RegistrationCheck check = Activity::checkRegistration(user);
