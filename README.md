@@ -131,7 +131,7 @@ run_tests.bat
 | **Lab06** | 增删报名后统计随数据变化 | 统计每次都从 `getActivities()` 现场计算，不缓存 |
 | **Lab06** | 举办时间格式校验（排序前提） | `Activity::isValidDateTime()`：固定 "YYYY-MM-DD HH:MM" |
 | **Lab07** | 保存全部用户与活动，重启后恢复 | `Storage::saveAll()` / `loadAll()`；以 `U` 开头的用户行、以 `A` 开头的活动行 |
-| **Lab07** | 恢复后实际类型与特有信息一致 | `A` 行首字段是类型名，`createFromFields()` 按类型重建；特有字段走 `storageExtra()/storageInfo()` |
+| **Lab07** | 恢复后实际类型与特有信息一致 | `A` 行第 2 个字段是类型名，`createFromFields()` 按它 new 出派生类；特有字段由 `storageExtra()` 写出、按同一批键名读回 |
 | **Lab07** | 保存并恢复报名记录，三处口径一致 | 以 `R` 开头的报名行（活动编号 + 用户编号）；恢复后人数仍由 `registrants_.size()` 得出 |
 | **Lab07** | 文件不存在时提示并以空数据继续 | `loadAll()` 返回 `fileMissing`，`doLoad()` 提示后不退出 |
 | **Lab07** | 缺字段 / 重复编号 / 引用不存在的用户或活动 → 跳过或拒绝并说明原因 | 解析期 `skip()` 累加 warnings；apply 期复用 `addUser/addActivity/registerForActivity` 的校验 |
@@ -215,9 +215,10 @@ run_tests.bat
 - **规则检查是只读的**：`checkRegistration()` 声明为 `const`，只读取字段并返回结果，
   不修改任何数据；因此“相同输入重复检查结果一致”是天然的，拒绝报名时人数也必然不变。
 - **析构必须是虚函数**：对象由基类指针统一 `delete`，否则派生类成员不会释放。
-- **第 7 次补上的两个接口**：`storageExtra()`（纯虚，写存档用）与 `storageInfo()`（虚，读存档用，
-  默认返回 `specificInfo()`）。它们和显示用的 `specificInfo()` 分开，是因为“给人看的格式”和
-  “给程序读的格式”需求不同：前者可以随意换措辞，后者一旦改了旧存档就读不回来。
+- **第 7 次补上的接口**：`storageExtra()`（纯虚，只负责“写”存档）。它和显示用的 `specificInfo()` 分开，
+  是因为“给人看的格式”和“给程序读的格式”需求不同：前者可以随意换措辞，后者一旦改了旧存档就读不回来。
+  读档方向不另设虚函数：`Storage::createFromFields()`（`Storage.cpp:134`）按**同一批键名**取值、
+  再当作构造参数传给派生类，于是“写的时候叫什么、读的时候找什么”天然一致。
 
 ### 5.3 关系
 
@@ -276,9 +277,10 @@ R|A01|U02
 | `A` | 活动 | 依次是：类型名、编号、名称、时间、地点、容量、特有字段。**类型名放第 2 个字段**，恢复时按它 `new` 出对应派生类 |
 | `R` | 报名 | 活动编号 + 用户编号，恢复后人数仍由 `registrants_.size()` 得出 |
 
-**特有字段怎么存**：`Activity` 增加纯虚 `storageExtra()`（写）和虚 `storageInfo()`（读），
-每个派生类用自己的 `k=v;k=v` 串——讲座 `speaker=…`，竞赛 `requirement=…;requiredLevel=…;fee=…`，
-体育 `sport=…;fee=…`。这样格式解析不用 `switch` 类型，加新类型时只改那个类的两个函数。
+**特有字段怎么存**：`Activity` 增加纯虚 `storageExtra()` 负责“写”，每个派生类用自己的 `k=v;k=v` 串——
+讲座 `speaker=…`，竞赛 `requirement=…;requiredLevel=…;fee=…`，体育 `sport=…;fee=…`。
+读取时 `Storage::createFromFields()` 按同样的键名取值、直接作为构造参数 `new` 出派生类，
+所以格式解析不用 `switch` 类型；加新类型只需要改那个类（实现 `storageExtra()` + 在工厂里加一条构造）。
 
 **异常与校验分三层**：
 
@@ -366,8 +368,7 @@ R|A01|U02
 - **修改位置**：
   1. **新增** `src/Storage.h/.cpp`：`saveAll()` / `loadAll()` / `StorageError`（继承 `std::runtime_error`）
      与 `SaveReport`/`LoadReport`；文件格式为 `V` 版本行 + `U` 用户行 + `A` 活动行 + `R` 报名行；
-  2. `Activity` 新增**纯虚** `storageExtra()`（保存特有字段）与虚 `storageInfo()`（缺失时兜底为 `specificInfo()`）；
-     `Lecture`/`Competition`/`Sport` 各自实现 `storageExtra()`；
+  2. `Activity` 新增**纯虚** `storageExtra()`（保存特有字段），`Lecture`/`Competition`/`Sport` 各自实现；
   3. `ActivityManager` 新增 `clearAll()`，读档前整份替换数据；
   4. `main.cpp`：主菜单末尾追加 `7. 数据存档`，新增 `printStorageMenu()`、`doSave()`、`doLoad()`、
      `handleStorageMenu()`，`main()` 里 `choice == "7"` 分支；欢迎语改为“第 7 次上机版本：数据保存与错误处理”；
@@ -636,5 +637,5 @@ A02 编程竞赛容量 4 要求等级 2 费用 20），U02、U03 报名 A01，�
 
 > 提交前请按自己的实际情况核对上表（工具名、提示词、改动点），验收时可能要求解释：
 > 为什么 `saveAll()` 遇到 `|` 要拒绝、为什么读档要先全部解析再 `clearAll()`、
-> 为什么“文件不存在”不抛异常而“写不进去”抛异常、`storageExtra()` 与 `storageInfo()` 为什么成对出现、
+> 为什么“文件不存在”不抛异常而“写不进去”抛异常、`storageExtra()` 为什么和 `specificInfo()` 分开、
 > 坏记录为什么没有中断读取。
